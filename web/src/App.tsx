@@ -88,9 +88,13 @@ export default function App() {
   const [usingOfflineCache, setUsingOfflineCache] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
   const [simulating, setSimulating] = useState(false);
-  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() =>
-    typeof window !== "undefined" && localStorage.getItem("krikbuzz_alerts") === "1"
-  );
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() => {
+    try {
+      return typeof window !== "undefined" && localStorage.getItem("krikbuzz_alerts") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const alertsRef = useRef(alertsEnabled);
   alertsRef.current = alertsEnabled;
@@ -146,13 +150,9 @@ export default function App() {
       setError(null);
       setUsingOfflineCache(false);
       try {
-        const [matchesRes, ballsRes, chatRes, boardRes, summaryRes] = await Promise.all([
-          api.matches(),
-          api.ballsSince(MATCH_ID, 0),
-          api.chatHistory(MATCH_ID),
-          api.leaderboard(MATCH_ID),
-          api.summaries(MATCH_ID),
-        ]);
+        // Fetch match metadata first so we only download the latest 40 deliveries,
+        // keeping initial load tiny even after thousands of looping demo balls.
+        const matchesRes = await api.matches();
         if (cancelled) return;
 
         const currentMatch = matchesRes.find((m) => m.id === MATCH_ID) ?? matchesRes[0] ?? null;
@@ -160,13 +160,23 @@ export default function App() {
           setMatch(currentMatch);
           persistMatch(currentMatch);
         }
+        const tailSince = currentMatch ? Math.max(0, currentMatch.lastSeq - 40) : 0;
+
+        const [ballsRes, chatRes, boardRes, summaryRes] = await Promise.all([
+          api.ballsSince(MATCH_ID, tailSince),
+          api.chatHistory(MATCH_ID),
+          api.leaderboard(MATCH_ID),
+          api.summaries(MATCH_ID),
+        ]);
+        if (cancelled) return;
+
         setBalls([...ballsRes.balls].reverse());
         setChat(chatRes);
         setLeaderboard(boardRes);
         setSummaries(summaryRes);
         const initialSince = ballsRes.balls.length
           ? ballsRes.balls[ballsRes.balls.length - 1].seq
-          : 0;
+          : currentMatch?.lastSeq ?? 0;
 
         socketRef.current?.close();
         socketRef.current = connectMatchSocket({
@@ -254,14 +264,22 @@ export default function App() {
   function handleAuth(auth: AuthResponse) {
     setToken(auth.token);
     setUser(auth.user);
-    localStorage.setItem("krikbuzz_auth", JSON.stringify(auth));
+    try {
+      localStorage.setItem("krikbuzz_auth", JSON.stringify(auth));
+    } catch {
+      // ignore storage errors in strict privacy mode
+    }
   }
 
   function handleLogout() {
     setToken(null);
     setUser(null);
     setMyPredictions([]);
-    localStorage.removeItem("krikbuzz_auth");
+    try {
+      localStorage.removeItem("krikbuzz_auth");
+    } catch {
+      // ignore
+    }
   }
 
   async function handleSimulate() {
@@ -280,7 +298,7 @@ export default function App() {
   async function handleToggleAlerts() {
     if (alertsEnabled) {
       setAlertsEnabled(false);
-      localStorage.setItem("krikbuzz_alerts", "0");
+      try { localStorage.setItem("krikbuzz_alerts", "0"); } catch {}
       return;
     }
     if (!("Notification" in window)) {
@@ -293,7 +311,7 @@ export default function App() {
         : await Notification.requestPermission();
     if (perm === "granted") {
       setAlertsEnabled(true);
-      localStorage.setItem("krikbuzz_alerts", "1");
+      try { localStorage.setItem("krikbuzz_alerts", "1"); } catch {}
     } else {
       setError("Notification permission was blocked in browser settings.");
     }
