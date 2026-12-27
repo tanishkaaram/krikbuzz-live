@@ -227,13 +227,13 @@ export default function App() {
       />
 
       {connectionState === "reconnecting" && (
-        <div className="banner warn" role="status" aria-live="polite">
-          Connection lost — reconnecting and catching up missed deliveries...
+        <div className="notice warn" role="status" aria-live="polite">
+          Reconnecting to live feed… missed balls will catch up automatically.
         </div>
       )}
 
       {error && (
-        <div className="banner error" role="alert">
+        <div className="notice error" role="alert">
           {error}
         </div>
       )}

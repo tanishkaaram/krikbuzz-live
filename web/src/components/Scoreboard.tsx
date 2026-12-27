@@ -13,10 +13,11 @@ interface ScoreboardProps {
 
 export function ballBadge(ball: BallView): { label: string; cls: string } {
   if (ball.wicket) return { label: "W", cls: "wicket" };
-  if (ball.extraType === "wide") return { label: "WD", cls: "extra" };
-  if (ball.extraType === "no_ball") return { label: "NB", cls: "extra" };
+  if (ball.extraType === "wide") return { label: "Wd", cls: "extra" };
+  if (ball.extraType === "no_ball") return { label: "Nb", cls: "extra" };
   if (ball.runsOffBat === 6) return { label: "6", cls: "six" };
   if (ball.runsOffBat === 4) return { label: "4", cls: "four" };
+  if (ball.totalRuns === 0) return { label: "•", cls: "" };
   return { label: String(ball.totalRuns), cls: "" };
 }
 
@@ -32,7 +33,7 @@ export function Scoreboard({
 }: ScoreboardProps) {
   const statusLabel =
     connectionState === "live"
-      ? "LIVE"
+      ? "Live"
       : connectionState === "reconnecting"
       ? "Reconnecting"
       : connectionState === "offline"
@@ -49,93 +50,96 @@ export function Scoreboard({
       : null;
 
   return (
-    <header className="hero">
-      <div className="topbar">
+    <>
+      <header className="navbar">
         <div className="brand">
-          <span className="brand-dot" aria-hidden="true" />
-          <span>Krikbuzz Live</span>
+          <span>krikbuzz</span>
+          <span className="brand-sub">live</span>
         </div>
-        <div>
-          {user ? (
-            <button type="button" className="auth-btn" onClick={onLogout}>
-              {user.name} · Logout
-            </button>
-          ) : (
-            <button type="button" className="auth-btn" onClick={onOpenAuth}>
-              Sign in
-            </button>
-          )}
+        {user ? (
+          <button type="button" className="nav-action" onClick={onLogout}>
+            {user.name} · Sign out
+          </button>
+        ) : (
+          <button type="button" className="nav-action" onClick={onOpenAuth}>
+            Sign in
+          </button>
+        )}
+      </header>
+
+      <section className="score-header" aria-label="Live scoreboard">
+        <div className="match-top">
+          <span className="match-title">{match ? match.name : "Loading match..."}</span>
+          <span className={`status-tag ${connectionState}`} role="status" aria-live="polite">
+            <span className="status-dot" aria-hidden="true" />
+            {statusLabel}
+          </span>
         </div>
-      </div>
 
-      <div className="match-meta">
-        <span>{match ? match.name : "Loading match..."}</span>
-        <span className={`status-pill ${connectionState}`} role="status" aria-live="polite">
-          {statusLabel}
-        </span>
-      </div>
-
-      {match ? (
-        <>
-          <div className="score-row" aria-live="polite" aria-atomic="true">
-            <div className="score-main">
-              <span className="team-code">{match.battingTeam}</span>
-              <span className="runs-wickets">
-                {match.runs}/{match.wickets}
-              </span>
-              <span className="overs-text">({match.overs})</span>
-            </div>
-            <div className="score-stats">
-              <div>
-                RR <strong>{match.runRate.toFixed(2)}</strong>
+        {match ? (
+          <>
+            <div aria-live="polite" aria-atomic="true">
+              <div className="score-main-row">
+                <div className="score-primary">
+                  <span className="team-label">{match.battingTeam}</span>
+                  <span className="score-figure">
+                    {match.runs}/{match.wickets}
+                  </span>
+                  <span className="overs-inline">({match.overs} ov)</span>
+                </div>
               </div>
-              <div>
-                Inn <strong>{match.currentInnings}/2</strong> · C{match.cycle}
-              </div>
-            </div>
-          </div>
-
-          {runsNeeded !== null && ballsLeft !== null && (
-            <div className="target-banner">
-              <span>Target {match.targetRuns}</span>
-              <span>
-                Need {runsNeeded} off {ballsLeft} ball{ballsLeft === 1 ? "" : "s"}
-              </span>
-            </div>
-          )}
-
-          <div className="recent-strip" aria-label="Recent deliveries">
-            {recentBalls.slice(0, 10).map((b) => {
-              const badge = ballBadge(b);
-              return (
-                <span key={b.seq} className={`chip ${badge.cls}`} title={`Ball #${b.seq}`}>
-                  {badge.label}
+              <div className="crr-line">
+                <span>
+                  CRR: <strong>{match.runRate.toFixed(2)}</strong>
                 </span>
-              );
-            })}
-            {recentBalls.length === 0 && (
-              <span className="overs-text">Waiting for first delivery...</span>
-            )}
-          </div>
-
-          {user?.role === "admin" && (
-            <div className="admin-bar">
-              <button
-                type="button"
-                className="auth-btn"
-                onClick={onSimulateBall}
-                disabled={simulating}
-              >
-                {simulating ? "Bowling..." : "Bowl next ball (Admin)"}
-              </button>
+                <span>
+                  Innings <strong>{match.currentInnings}</strong> of 2
+                </span>
+                <span>
+                  Cycle <strong>{match.cycle}</strong>
+                </span>
+              </div>
             </div>
-          )}
-        </>
-      ) : (
-        <div className="overs-text" style={{ padding: "10px 0" }}>
-          Fetching live scoreboard...
-        </div>
-      )}
-    </header>
+
+            {runsNeeded !== null && ballsLeft !== null && (
+              <div className="chase-note">
+                {match.battingTeam} need {runsNeeded} run{runsNeeded === 1 ? "" : "s"} in{" "}
+                {ballsLeft} ball{ballsLeft === 1 ? "" : "s"} (target {match.targetRuns})
+              </div>
+            )}
+
+            <div className="recent-row">
+              <div className="recent-balls" aria-label="Recent deliveries">
+                <span className="recent-label">Recent:</span>
+                {recentBalls.slice(0, 8).reverse().map((b) => {
+                  const badge = ballBadge(b);
+                  return (
+                    <span key={b.seq} className={`ball-badge ${badge.cls}`} title={`Ball ${b.overs}`}>
+                      {badge.label}
+                    </span>
+                  );
+                })}
+                {recentBalls.length === 0 && <span className="muted">Waiting for first ball…</span>}
+              </div>
+
+              {user?.role === "admin" && (
+                <button
+                  type="button"
+                  className="admin-btn"
+                  onClick={onSimulateBall}
+                  disabled={simulating}
+                >
+                  {simulating ? "Bowling…" : "+ Bowl ball"}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="muted" style={{ padding: "8px 0" }}>
+            Loading scoreboard…
+          </div>
+        )}
+      </section>
+    </>
   );
 }

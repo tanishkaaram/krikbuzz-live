@@ -11,6 +11,14 @@ interface FanChatProps {
   onOpenAuth: () => void;
 }
 
+function formatTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
 export function FanChat({ matchId, messages, token, user, loading, onOpenAuth }: FanChatProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -34,9 +42,9 @@ export function FanChat({ matchId, messages, token, user, loading, onOpenAuth }:
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 422) {
-          setError(`Blocked by moderation: ${err.message}`);
+          setError(`Message removed: ${err.message}`);
         } else if (err.status === 429) {
-          setError("Slow down — max 5 messages per 10 seconds.");
+          setError("Please wait a moment — limit is 5 messages per 10 seconds.");
         } else {
           setError(err.message);
         }
@@ -49,55 +57,56 @@ export function FanChat({ matchId, messages, token, user, loading, onOpenAuth }:
   }
 
   return (
-    <section className="card" aria-label="Fan chat">
-      <h2 className="card-title">
+    <section className="panel" aria-label="Fan chat">
+      <h2 className="panel-header">
         <span>Fan chat</span>
-        <span className="muted">Moderated · 5 / 10s</span>
+        <span className="muted">Moderated</span>
       </h2>
 
       {loading ? (
-        <p className="muted">Loading chat...</p>
+        <div className="empty-state">Loading chat…</div>
       ) : messages.length === 0 ? (
-        <div className="empty-state">No messages yet. Kick off the conversation!</div>
+        <div className="empty-state">No messages yet. Say hi!</div>
       ) : (
-        <div className="chat-list" ref={listRef}>
+        <div className="chat-stream" ref={listRef}>
           {messages.map((m) => (
-            <div key={m.id} className="chat-bubble">
-              <span className="chat-name">{m.name}</span>
+            <div key={m.id} className="chat-row">
+              <span className="chat-author">{m.name}</span>
               <span>{m.text}</span>
+              <span className="chat-time">{formatTime(m.createdAt)}</span>
             </div>
           ))}
         </div>
       )}
 
-      {user ? (
-        <form className="input-row" onSubmit={handleSend}>
-          <input
-            className="text-input"
-            type="text"
-            maxLength={500}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Say something about the match..."
-            aria-label="Chat message"
-          />
-          <button type="submit" className="btn-primary" disabled={sending || !text.trim()}>
-            {sending ? "..." : "Send"}
-          </button>
-        </form>
-      ) : (
-        <div style={{ marginTop: 12 }}>
+      <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+        {user ? (
+          <form className="input-row" style={{ marginTop: 0 }} onSubmit={handleSend}>
+            <input
+              className="text-input"
+              type="text"
+              maxLength={500}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Write a comment…"
+              aria-label="Chat message"
+            />
+            <button type="submit" className="btn-primary" disabled={sending || !text.trim()}>
+              {sending ? "…" : "Post"}
+            </button>
+          </form>
+        ) : (
           <button type="button" className="btn-primary full-width" onClick={onOpenAuth}>
-            Sign in to join chat
+            Sign in to comment
           </button>
-        </div>
-      )}
+        )}
 
-      {error && (
-        <div className="banner error" role="alert" style={{ margin: "10px 0 0" }}>
-          {error}
-        </div>
-      )}
+        {error && (
+          <div className="notice error" role="alert" style={{ marginTop: 10, border: "1px solid var(--line)" }}>
+            {error}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

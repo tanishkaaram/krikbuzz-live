@@ -9,54 +9,63 @@ interface BallFeedProps {
 export function BallFeed({ balls, loading }: BallFeedProps) {
   if (loading) {
     return (
-      <section className="card" aria-busy="true">
-        <p className="muted" style={{ margin: 0 }}>Loading ball-by-ball feed...</p>
+      <section className="panel" aria-busy="true">
+        <div className="empty-state">Loading commentary…</div>
       </section>
     );
   }
 
   if (balls.length === 0) {
     return (
-      <section className="card">
-        <div className="empty-state">
-          No deliveries yet for this match. The live simulator bowls every 2.5 seconds.
-        </div>
+      <section className="panel">
+        <div className="empty-state">No deliveries yet. Play resumes shortly.</div>
       </section>
     );
   }
 
   return (
-    <section className="card" aria-label="Ball by ball commentary">
-      <h2 className="card-title">
-        <span>Ball-by-ball</span>
-        <span className="muted">Latest {Math.min(balls.length, 40)} deliveries</span>
+    <section className="panel" aria-label="Ball by ball commentary">
+      <h2 className="panel-header">
+        <span>Commentary</span>
+        <span className="muted">Last {Math.min(balls.length, 40)} balls</span>
       </h2>
       <div>
         {balls.slice(0, 40).map((b) => {
           const badge = ballBadge(b);
-          const headline = b.wicket
-            ? `WICKET · ${b.bowler} to ${b.batsman}`
+          const rowClass = b.wicket
+            ? "is-wicket"
+            : b.runsOffBat === 6
+            ? "is-six"
+            : b.runsOffBat === 4
+            ? "is-four"
+            : "";
+          const outcomeText = b.wicket
+            ? "OUT!"
             : b.extraType === "wide"
-            ? `Wide · ${b.bowler}`
+            ? "wide,"
             : b.extraType === "no_ball"
-            ? `No-ball · ${b.bowler} to ${b.batsman}`
-            : `${b.runsOffBat} run${b.runsOffBat === 1 ? "" : "s"} · ${b.bowler} to ${b.batsman}`;
+            ? "no ball,"
+            : b.runsOffBat === 6
+            ? "SIX,"
+            : b.runsOffBat === 4
+            ? "FOUR,"
+            : b.runsOffBat === 0
+            ? "no run,"
+            : `${b.runsOffBat} run${b.runsOffBat === 1 ? "" : "s"},`;
 
           return (
-            <article key={b.seq} className="ball-item">
-              <div className="ball-meta">
-                <span className="ball-over">{b.overs}</span>
-                <span className={`chip ${badge.cls}`}>{badge.label}</span>
+            <article key={b.seq} className={`comm-row ${rowClass}`}>
+              <div className="comm-left">
+                <span className="comm-over">{b.overs}</span>
+                <span className={`ball-badge ${badge.cls}`}>{badge.label}</span>
               </div>
-              <div className="ball-body">
-                <div className="ball-headline">
-                  {headline}
-                  {b.commentarySource === "ai" && <span className="badge-tiny">AI</span>}
-                </div>
-                <div className="ball-commentary">
-                  {b.commentary ?? `Score now ${b.scoreRuns}/${b.scoreWickets} (Inn ${b.innings}).`}
-                </div>
-              </div>
+              <p className="comm-text" style={{ margin: 0 }}>
+                <span className="comm-lead">
+                  {b.bowler} to {b.batsman}, {outcomeText}
+                </span>
+                {b.commentary ?? `Score ${b.scoreRuns}/${b.scoreWickets} (Inn ${b.innings}).`}
+                {b.commentarySource === "ai" && <span className="src-tag">ai</span>}
+              </p>
             </article>
           );
         })}
