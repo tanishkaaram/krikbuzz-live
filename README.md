@@ -89,10 +89,32 @@ For a live HTTPS deployment, pass `wss://<server-host>/ws` and `https://<server-
 - **Health Check:** https://krikbuzz-server-i28m.onrender.com/api/health
 
 ## Deployment
-- **Backend (Render / Railway / Fly.io):** Deploy `server/` using `server/Dockerfile` (or the included `render.yaml` Blueprint). Set `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS` (your Vercel URL), and optional `GEMINI_API_KEY`.
+- **Backend (Render Free Docker):** Deploy `server/` using `server/Dockerfile` (or `render.yaml`). Set `DATABASE_URL` (accepts `postgresql://` or `jdbc:postgresql://` directly via `DataSourceConfig`), `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS` (your Vercel URL), and optional `GEMINI_API_KEY`. Neon Free PostgreSQL is used instead of Render Free Postgres because Render Free Postgres expires after 30 days.
 - **Frontend (Vercel):** Import the repo with **Root Directory** set to `web` (`web/vercel.json` handles SPA rewrites). Set `VITE_API_BASE_URL=https://<server-host>` and `VITE_WS_BASE_URL=wss://<server-host>`.
 
-> Note: Render free Postgres supplies a `postgres://` URL; convert it to `jdbc:postgresql://<host>:<port>/<db>` if configuring `DATABASE_URL` manually for Spring Boot.
+## Test Logins
+- **Fan account:** Sign up with any email/password/name via the **Sign in → Sign up** modal (or `POST /api/auth/signup`). Public signup always creates a `fan` role.
+- **Admin account (local default):** Configured via `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env` (fallback local defaults in `server/src/main/resources/application.yml`: `admin@krikbuzz.live` / `admin12345`). Production admin credentials are set solely in Render environment variables and never committed.
+
+## Feature Status
+| Area | Status | Notes |
+|---|---|---|
+| M1 Auth & roles (BCrypt, JWT, server-enforced roles) | Done · Live | Tested (`401`/`403`, signup ignores `role`) |
+| M2 Sequenced live feed & exact scoreboard | Done · Live | Monotonic `seq`, legal overs, RR, looping 2-innings `demo` |
+| M3 Realtime WS fan-out (<1s) & replay | Done · Live | Buffer → replay → dedupe, heartbeat, live 50-client test passed |
+| M4 Predictions, locking, scoring & leaderboard | Done · Live | `FOR UPDATE` lock, unique constraint, `scored_overs` (10/3/0) |
+| M5 Fan chat (5/10s limit + moderation `422`) | Done · Live | Sliding window `429`, Gemini + word-filter fallback `422` |
+| M6 AI commentary & grounded Ask the match | Done · Live | Async LRU cache, `\d+` check, fixed `QueryType` enum & refusals |
+| M7 Responsive UI, states, keyboard & ARIA | Done · Live | 2-col desktop + 4-tab mobile, arrow-key tabs, `aria-live` |
+| G1 2-instance WS scaling (Redis pub/sub) | Built · Tested | Optional `RedisRelay` (`REDIS_ENABLED=true`, 1 simulator) |
+| G2 AI innings summary (3 highlights) | Done · Live | Flyway `V2`, saved once per cycle/innings, live WS card |
+| Bonus: Offline PWA scorecard | Done · Live | `manifest.json`, `sw.js`, `localStorage` fallback |
+| Bonus: Wicket push alerts | Done · Live | Opt-in browser Notification toggle |
+| Bonus: Voice "Ask the match" | Done · Live | Web Speech API mic button (`en-IN`) |
+
+## AI Usage Log
+- **In-app AI (Gemini `gemini-2.0-flash`):** Used strictly with server-side guardrails and safe fallbacks for ball commentary (numeric `\d+` verification + template fallback), innings summaries (3 highlights + verification), chat moderation (`ALLOW`/`BLOCK` + local regex filter), and intent classification in Ask the match (LLM only picks a `QueryType` enum; code computes all stats from Postgres).
+- **Development assistance:** An AI coding assistant (Google Antigravity) was used to scaffold and iterate on Spring Boot/React code, Flyway migrations, tests, Mermaid diagrams, and deployment configs. All invariants, contract endpoints, security rules, and tests were verified locally (`mvn test` 20/20 on embedded PostgreSQL 14.15, `npm run build`) and against the live deployment (`HTTP 200`, CORS, `WS 101`, and 50-client WebSocket load test).
 
 ## Walkthrough Notes
 ### How a reconnecting fan gets missed balls

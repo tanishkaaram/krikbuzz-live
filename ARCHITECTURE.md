@@ -250,6 +250,16 @@ erDiagram
 6. **Horizontal scaling (`RedisRelay`):** When `REDIS_ENABLED=true`, instances relay live events via Redis channel `krikbuzz:match-events` with an `origin` instance UUID to prevent self-echo loops. Only one instance runs the simulator (`SIMULATOR_ENABLED=false` on peers).
 7. **Deployment reliability:** `DataSourceConfig` accepts both `jdbc:postgresql://` and `postgresql://` URIs (URL-decoding credentials) with a small Hikari pool (`max=5`). Neon Free was chosen over Render Free Postgres because Render Free Postgres expires after 30 days.
 
+### Trade-Offs
+| Decision | Trade-Off Accepted | Rationale |
+|---|---|---|
+| Plain Spring WebSocket vs STOMP/Socket.IO | No built-in broker or room abstraction | Exact control over connect-time buffer → replay → flush ordering and raw JSON contract with minimal overhead |
+| Pessimistic `FOR UPDATE` row lock per match | Serializes writes per match | Eliminates prediction-lock and sequence races completely; negligible cost at 1 ball / 2.5 s |
+| In-memory `ChatRateLimiter` (single instance) | Does not share limits across instances | Zero Redis dependency for default single-instance deploy; straightforward upgrade to Redis sorted sets for G1+ |
+| LLM intent classifier only (Ask the match) | Cannot answer open-ended trivia or follow-ups | Guarantees 0% hallucinated numbers and deterministic refusal of prompt injections |
+| Render Free + Neon Free + 10-min cron ping | Relies on external ping to avoid 15-min cold starts; continuous writes consume Neon CU-hrs | Keeps total hosting cost at $0 with non-expiring Postgres past the submission window |
+| Embedded PostgreSQL in Maven tests | Slower JVM test startup (~20 s) than H2 | Tests execute real PostgreSQL SQL (`RETURNING`, `ON CONFLICT`, `CHECK`, `jsonb`) with zero Docker dependency |
+
 ## 5. What Breaks First at 100,000 Fans
 1. **Single WebSocket JVM:** Connection memory, file descriptors, and synchronous fan-out latency saturate first → scale out behind a load balancer with `RedisRelay`.
 2. **Reconnect storms on Postgres:** Serve the last ~200 balls from a Redis/in-memory ring buffer and keep jittered exponential backoff on clients.
