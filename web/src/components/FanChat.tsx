@@ -42,9 +42,9 @@ export function FanChat({ matchId, messages, token, user, loading, onOpenAuth }:
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 422) {
-          setError(`Message removed: ${err.message}`);
+          setError(`Removed by moderation: ${err.message}`);
         } else if (err.status === 429) {
-          setError("Please wait a moment — limit is 5 messages per 10 seconds.");
+          setError("Slow down — max 5 messages per 10 seconds.");
         } else {
           setError(err.message);
         }
@@ -57,38 +57,38 @@ export function FanChat({ matchId, messages, token, user, loading, onOpenAuth }:
   }
 
   return (
-    <section className="panel" aria-label="Fan chat">
-      <h2 className="panel-header">
-        <span>Fan chat</span>
-        <span className="muted">Moderated</span>
+    <section className="section-box" aria-label="Fan chat">
+      <h2 className="section-head">
+        <span>Fan thread</span>
+        <span className="section-head-sub">Moderated</span>
       </h2>
 
       {loading ? (
-        <div className="empty-state">Loading chat…</div>
+        <div className="empty-state">Loading thread…</div>
       ) : messages.length === 0 ? (
-        <div className="empty-state">No messages yet. Say hi!</div>
+        <div className="empty-state">No comments yet. Start the thread.</div>
       ) : (
         <div className="chat-stream" ref={listRef}>
           {messages.map((m) => (
-            <div key={m.id} className="chat-row">
-              <span className="chat-author">{m.name}</span>
+            <div key={m.id} className="chat-entry">
+              <span className="chat-user">{m.name}</span>
               <span>{m.text}</span>
-              <span className="chat-time">{formatTime(m.createdAt)}</span>
+              <span className="chat-clock">{formatTime(m.createdAt)}</span>
             </div>
           ))}
         </div>
       )}
 
-      <div className="panel-body" style={{ borderTop: "1px solid var(--line)" }}>
+      <div className="section-body" style={{ borderTop: "1px solid var(--line)" }}>
         {user ? (
-          <form className="input-row" style={{ marginTop: 0 }} onSubmit={handleSend}>
+          <form className="inline-form" onSubmit={handleSend}>
             <input
               className="text-input"
               type="text"
               maxLength={500}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Write a comment…"
+              placeholder="Post a comment…"
               aria-label="Chat message"
             />
             <button type="submit" className="btn-primary" disabled={sending || !text.trim()}>

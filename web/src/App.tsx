@@ -21,7 +21,7 @@ import type {
 
 const MATCH_ID = "demo";
 const TABS = [
-  { id: "feed", label: "Feed" },
+  { id: "feed", label: "Live" },
   { id: "predict", label: "Predict" },
   { id: "chat", label: "Chat" },
   { id: "ask", label: "Ask" },
@@ -46,6 +46,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(initialAuth.user);
   const [showAuth, setShowAuth] = useState(false);
   const [tab, setTab] = useState<TabId>("feed");
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 860 : false
+  );
 
   const [match, setMatch] = useState<MatchView | null>(null);
   const [balls, setBalls] = useState<BallView[]>([]);
@@ -59,6 +62,12 @@ export default function App() {
   const [simulating, setSimulating] = useState(false);
 
   const socketRef = useRef<ReturnType<typeof connectMatchSocket> | null>(null);
+
+  useEffect(() => {
+    const onResize = () => setIsDesktop(window.innerWidth >= 860);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const refreshMatch = useCallback(async () => {
     try {
@@ -102,8 +111,7 @@ export default function App() {
 
         const currentMatch = matchesRes.find((m) => m.id === MATCH_ID) ?? matchesRes[0] ?? null;
         setMatch(currentMatch);
-        const latestFirst = [...ballsRes.balls].reverse();
-        setBalls(latestFirst);
+        setBalls([...ballsRes.balls].reverse());
         setChat(chatRes);
         setLeaderboard(boardRes);
         const initialSince = ballsRes.balls.length
@@ -136,7 +144,6 @@ export default function App() {
                     }
                   : prev
               );
-              // Refresh full match metadata when an innings might have switched
               if (msg.legalBalls % 6 === 0 || msg.scoreWickets === 10) {
                 void refreshMatch();
               }
@@ -214,7 +221,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="page-wrap">
       <Scoreboard
         match={match}
         recentBalls={balls}
@@ -228,17 +235,19 @@ export default function App() {
 
       {connectionState === "reconnecting" && (
         <div className="notice warn" role="status" aria-live="polite">
-          Reconnecting to live feed… missed balls will catch up automatically.
+          <div className="container">
+            Reconnecting to live feed… missed balls will catch up automatically.
+          </div>
         </div>
       )}
 
       {error && (
         <div className="notice error" role="alert">
-          {error}
+          <div className="container">{error}</div>
         </div>
       )}
 
-      <nav className="tabs" role="tablist" aria-label="Match centre sections">
+      <nav className="mobile-tabs" role="tablist" aria-label="Match centre sections">
         {TABS.map((t, idx) => (
           <button
             key={t.id}
@@ -257,31 +266,67 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="content" id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "feed" && <BallFeed balls={balls} loading={loading} />}
-        {tab === "predict" && (
-          <Predictions
-            match={match}
-            token={token}
-            user={user}
-            myPredictions={myPredictions}
-            leaderboard={leaderboard}
-            onRefresh={() => void refreshPredictionsAndBoard()}
-            onOpenAuth={() => setShowAuth(true)}
-          />
+      <main className="workspace container">
+        {isDesktop ? (
+          <div className="main-grid">
+            <div className="stack-gap">
+              <AskMatch matchId={MATCH_ID} />
+              <BallFeed balls={balls} loading={loading} />
+            </div>
+            <aside className="sidebar-stack" aria-label="Match polls and fan thread">
+              <Predictions
+                match={match}
+                token={token}
+                user={user}
+                myPredictions={myPredictions}
+                leaderboard={leaderboard}
+                onRefresh={() => void refreshPredictionsAndBoard()}
+                onOpenAuth={() => setShowAuth(true)}
+              />
+              <FanChat
+                matchId={MATCH_ID}
+                messages={chat}
+                token={token}
+                user={user}
+                loading={loading}
+                onOpenAuth={() => setShowAuth(true)}
+              />
+            </aside>
+          </div>
+        ) : (
+          <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
+            {tab === "feed" && <BallFeed balls={balls} loading={loading} />}
+            {tab === "predict" && (
+              <Predictions
+                match={match}
+                token={token}
+                user={user}
+                myPredictions={myPredictions}
+                leaderboard={leaderboard}
+                onRefresh={() => void refreshPredictionsAndBoard()}
+                onOpenAuth={() => setShowAuth(true)}
+              />
+            )}
+            {tab === "chat" && (
+              <FanChat
+                matchId={MATCH_ID}
+                messages={chat}
+                token={token}
+                user={user}
+                loading={loading}
+                onOpenAuth={() => setShowAuth(true)}
+              />
+            )}
+            {tab === "ask" && <AskMatch matchId={MATCH_ID} />}
+          </div>
         )}
-        {tab === "chat" && (
-          <FanChat
-            matchId={MATCH_ID}
-            messages={chat}
-            token={token}
-            user={user}
-            loading={loading}
-            onOpenAuth={() => setShowAuth(true)}
-          />
-        )}
-        {tab === "ask" && <AskMatch matchId={MATCH_ID} />}
       </main>
+
+      <footer className="site-footer">
+        <div className="container">
+          Krikbuzz Live · Real-time cricket scores, commentary, predictions, and moderated fan chat.
+        </div>
+      </footer>
 
       {showAuth && <AuthModal onClose={() => setShowAuth(false)} onAuth={handleAuth} />}
     </div>

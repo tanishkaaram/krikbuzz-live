@@ -9,7 +9,7 @@ interface BallFeedProps {
 export function BallFeed({ balls, loading }: BallFeedProps) {
   if (loading) {
     return (
-      <section className="panel" aria-busy="true">
+      <section className="section-box" aria-busy="true">
         <div className="empty-state">Loading commentary…</div>
       </section>
     );
@@ -17,17 +17,17 @@ export function BallFeed({ balls, loading }: BallFeedProps) {
 
   if (balls.length === 0) {
     return (
-      <section className="panel">
+      <section className="section-box">
         <div className="empty-state">No deliveries yet. Play resumes shortly.</div>
       </section>
     );
   }
 
   return (
-    <section className="panel" aria-label="Ball by ball commentary">
-      <h2 className="panel-header">
-        <span>Commentary</span>
-        <span className="muted">Last {Math.min(balls.length, 40)} balls</span>
+    <section className="section-box" aria-label="Ball by ball commentary">
+      <h2 className="section-head">
+        <span>Ball-by-ball commentary</span>
+        <span className="section-head-sub">Showing latest {Math.min(balls.length, 40)}</span>
       </h2>
       <div>
         {balls.slice(0, 40).map((b) => {
@@ -54,17 +54,20 @@ export function BallFeed({ balls, loading }: BallFeedProps) {
             : `${b.runsOffBat} run${b.runsOffBat === 1 ? "" : "s"},`;
 
           return (
-            <article key={b.seq} className={`comm-row ${rowClass}`}>
-              <div className="comm-left">
-                <span className="comm-over">{b.overs}</span>
-                <span className={`ball-badge ${badge.cls}`}>{badge.label}</span>
+            <article key={b.seq} className={`comm-item ${rowClass}`}>
+              <div className="comm-ov-col">
+                <span className="comm-ov-num">{b.overs}</span>
+                <span className={`ball-dot ${badge.cls}`}>{badge.label}</span>
               </div>
-              <p className="comm-text" style={{ margin: 0 }}>
+              <p className="comm-copy">
                 <span className="comm-lead">
                   {b.bowler} to {b.batsman}, {outcomeText}
                 </span>
-                {b.commentary ?? `Score ${b.scoreRuns}/${b.scoreWickets} (Inn ${b.innings}).`}
-                {b.commentarySource === "ai" && <span className="src-tag">ai</span>}
+                {b.commentary ?? `Moved the score along.`}
+                {b.commentarySource === "ai" && <span className="ai-note">ai</span>}
+                <span className="comm-score-tail">
+                  Innings {b.innings} · {b.scoreRuns}/{b.scoreWickets} ({b.overs} ov) · RR {b.runRate.toFixed(2)}
+                </span>
               </p>
             </article>
           );

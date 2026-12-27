@@ -48,7 +48,7 @@ export function Predictions({
       await api.predict(match.id, token, match.currentInnings, targetOver, selected);
       setFeedback({
         kind: "ok",
-        text: `Saved: ${selected} runs for Inn ${match.currentInnings}, Over ${targetOver}.`,
+        text: `Locked ${selected} runs for Inn ${match.currentInnings}, Over ${targetOver}.`,
       });
       onRefresh();
     } catch (err) {
@@ -62,30 +62,30 @@ export function Predictions({
   }
 
   return (
-    <>
-      <section className="panel">
-        <h2 className="panel-header">
-          <span>{match ? `Inn ${match.currentInnings} · Over ${targetOver} poll` : "Next over poll"}</span>
-          <span className="muted">10 exact / 3 close</span>
+    <div className="stack-gap">
+      <section className="section-box">
+        <h2 className="section-head">
+          <span>{match ? `Over ${targetOver} poll` : "Next over poll"}</span>
+          <span className="section-head-sub">10 exact · 3 close</span>
         </h2>
-        <div className="panel-body">
+        <div className="section-body">
           {!user ? (
             <div>
               <p className="muted" style={{ margin: "0 0 10px" }}>
-                Sign in to lock your run prediction for the next over.
+                Sign in to predict runs in the upcoming over.
               </p>
-              <button type="button" className="btn-primary" onClick={onOpenAuth}>
+              <button type="button" className="btn-primary full-width" onClick={onOpenAuth}>
                 Sign in to predict
               </button>
             </div>
           ) : !overAvailable ? (
             <div className="muted">
-              Final over of innings {match?.currentInnings}. Predictions reopen next innings.
+              Final over of innings {match?.currentInnings}. Next poll opens shortly.
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-soft)" }}>
-                How many runs in over {targetOver}?
+              <div style={{ fontSize: 14, fontWeight: 600, color: "var(--ink-body)" }}>
+                Runs in Innings {match?.currentInnings}, Over {targetOver}?
               </div>
               <div className="bucket-grid" role="group" aria-label="Runs bucket">
                 {BUCKETS.map((b) => (
@@ -128,20 +128,20 @@ export function Predictions({
         </div>
       </section>
 
-      <section className="panel">
-        <h2 className="panel-header">
+      <section className="section-box">
+        <h2 className="section-head">
           <span>Leaderboard</span>
-          <span className="muted">Match standings</span>
+          <span className="section-head-sub">Match table</span>
         </h2>
         {leaderboard.length === 0 ? (
           <div className="empty-state">No scored picks yet.</div>
         ) : (
-          <table className="standings-table">
+          <table className="data-table">
             <thead>
               <tr>
                 <th>#</th>
                 <th>Fan</th>
-                <th className="num">Overs</th>
+                <th className="num">Ov</th>
                 <th className="num">Pts</th>
               </tr>
             </thead>
@@ -164,18 +164,18 @@ export function Predictions({
       </section>
 
       {user && myPredictions.length > 0 && (
-        <section className="panel">
-          <h2 className="panel-header">Your picks</h2>
-          <table className="standings-table">
+        <section className="section-box">
+          <h2 className="section-head">Your picks</h2>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Over</th>
                 <th>Pick</th>
-                <th className="num">Result</th>
+                <th className="num">Pts</th>
               </tr>
             </thead>
             <tbody>
-              {myPredictions.slice(0, 6).map((p) => (
+              {myPredictions.slice(0, 5).map((p) => (
                 <tr key={p.id}>
                   <td>
                     C{p.cycle} · I{p.innings} Ov {p.over}
@@ -183,15 +183,13 @@ export function Predictions({
                   <td>
                     <strong>{p.bucket}</strong>
                   </td>
-                  <td className="num">
-                    {p.pointsAwarded === null ? "Pending" : `+${p.pointsAwarded}`}
-                  </td>
+                  <td className="num">{p.pointsAwarded === null ? "—" : `+${p.pointsAwarded}`}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
       )}
-    </>
+    </div>
   );
 }

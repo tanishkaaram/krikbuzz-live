@@ -36,18 +36,18 @@ export function AskMatch({ matchId }: AskMatchProps) {
   }
 
   return (
-    <section className="panel" aria-label="Ask about this match">
-      <h2 className="panel-header">
+    <section className="section-box" aria-label="Ask about this match">
+      <h2 className="section-head">
         <span>Ask the match</span>
-        <span className="muted">Live stats only</span>
+        <span className="section-head-sub">Match stats</span>
       </h2>
-      <div className="panel-body">
-        <div className="quick-links">
+      <div className="section-body">
+        <div className="suggest-list">
           {SUGGESTIONS.map((s) => (
             <button
               key={s}
               type="button"
-              className="quick-btn"
+              className="suggest-btn"
               onClick={() => submitQuestion(s)}
               disabled={loading}
             >
@@ -56,14 +56,14 @@ export function AskMatch({ matchId }: AskMatchProps) {
           ))}
         </div>
 
-        <form className="input-row" style={{ marginTop: 0 }} onSubmit={handleSubmit}>
+        <form className="inline-form" onSubmit={handleSubmit}>
           <input
             className="text-input"
             type="text"
             maxLength={300}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="e.g. Who has the most wickets?"
+            placeholder="Ask about score, wickets, bowlers…"
             aria-label="Ask a question about the live match"
           />
           <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
@@ -79,7 +79,7 @@ export function AskMatch({ matchId }: AskMatchProps) {
 
         {result && (
           <div
-            className={`answer-strip ${result.queryType === "UNSUPPORTED" ? "refusal" : ""}`}
+            className={`answer-box ${result.queryType === "UNSUPPORTED" ? "refusal" : ""}`}
             role="status"
             aria-live="polite"
           >
