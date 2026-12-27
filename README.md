@@ -92,6 +92,11 @@ node scripts/ws-load-test.mjs \
 ```
 For a live HTTPS deployment, pass `wss://<server-host>/ws` and `https://<server-host>`.
 
+## Live Deployment
+- **Frontend (Vercel):** https://krikbuzz-live-chi-vert.vercel.app
+- **Backend (Render + Neon Postgres):** https://krikbuzz-server-i28m.onrender.com
+- **Health Check:** https://krikbuzz-server-i28m.onrender.com/api/health
+
 ## Deployment
 - **Backend (Render / Railway / Fly.io):** Deploy `server/` using `server/Dockerfile` (or the included `render.yaml` Blueprint). Set `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ALLOWED_ORIGINS` (your Vercel URL), and optional `GEMINI_API_KEY`.
 - **Frontend (Vercel):** Import the repo with **Root Directory** set to `web` (`web/vercel.json` handles SPA rewrites). Set `VITE_API_BASE_URL=https://<server-host>` and `VITE_WS_BASE_URL=wss://<server-host>`.
@@ -109,7 +114,12 @@ For **Ask the match**, Gemini only selects a label from a fixed `QueryType` enum
 A single WebSocket JVM hits connection, memory, and fan-out latency limits first. Scale horizontally behind a load balancer using Redis pub/sub to relay deliveries across instances. Next bottlenecks are reconnect storms hitting PostgreSQL (mitigate with a short in-memory/Redis ring buffer of recent balls plus jittered reconnect backoff) and unbounded chat fan-out (mitigate with batching or sampling).
 
 ## Verification Results
+- **Live 50-Client WebSocket Test (`wss://krikbuzz-server-i28m.onrender.com/ws`, 15 s, 10 mid-stream reconnects):**
+  - `50` clients connected, `10` reconnected mid-stream
+  - `minBallsReceived`: `5`
+  - `totalDuplicates`: `0`
+  - `totalGaps`: `0`
+  - Result: **PASS**
 - **Backend (`mvn test` against embedded PostgreSQL 14.15 + Flyway `V1` & `V2`):**
-  - `17/17` tests passing across `AuthControllerTest` (3), `CricketMathTest` (4), `MatchControllerTest` (2), `WebSocketReplayTest` (2 — 50 concurrent clients under 1 s, zero gaps/duplicates, reconnect replay, heartbeat), `PredictionAndChatTest` (2), `AiFeaturesTest` (2), and `InningsSummaryAndRelayTest` (2 — 3-highlight summary stored once per innings + Redis relay self-echo skip and remote forward)
+  - `20/20` tests passing across `AuthControllerTest` (3), `CricketMathTest` (4), `MatchControllerTest` (2), `WebSocketReplayTest` (2 — 50 concurrent clients under 1 s, zero gaps/duplicates, reconnect replay, heartbeat), `PredictionAndChatTest` (2), `AiFeaturesTest` (2), `InningsSummaryAndRelayTest` (2 — 3-highlight summary stored once per innings + Redis relay self-echo skip and remote forward), and `DataSourceConfigTest` (3)
 - **Frontend (`npm run build`):** TypeScript check and Vite production bundle succeeded cleanly (`dist/assets/index-D_3yB-X2.js` 169.46 kB, CSS 13.80 kB).
-- **Pending live verification:** Mobile 375px visual check in browser; live deployment on Render/Vercel and running `scripts/ws-load-test.mjs` against the public URL.
