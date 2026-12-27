@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: krikbuzz-server
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/krikbuzz}
     username: ${DATABASE_USERNAME:krikbuzz}
@@ -19,6 +21,12 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      repositories:
+        enabled: false
 
 app:
   cors:
@@ -33,6 +41,8 @@ app:
   simulator:
     enabled: ${SIMULATOR_ENABLED:true}
     interval-ms: ${SIMULATOR_INTERVAL_MS:2500}
+  redis:
+    enabled: ${REDIS_ENABLED:false}
   ai:
     gemini-api-key: ${GEMINI_API_KEY:}
     gemini-model: ${GEMINI_MODEL:gemini-2.0-flash}

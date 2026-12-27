@@ -5,6 +5,7 @@ import { AskMatch } from "./components/AskMatch";
 import { AuthModal } from "./components/AuthModal";
 import { BallFeed } from "./components/BallFeed";
 import { FanChat } from "./components/FanChat";
+import { InningsSummaryCard } from "./components/InningsSummaryCard";
 import { Predictions } from "./components/Predictions";
 import { Scoreboard } from "./components/Scoreboard";
 import type {
@@ -12,6 +13,7 @@ import type {
   BallView,
   ChatMessageView,
   ConnectionState,
+  InningsSummaryView,
   LeaderboardEntry,
   MatchView,
   PredictionView,
@@ -20,6 +22,7 @@ import type {
 } from "./types";
 
 const MATCH_ID = "demo";
+const CACHED_MATCH_KEY = "krikbuzz_last_match";
 const TABS = [
   { id: "feed", label: "Live" },
   { id: "predict", label: "Predict" },
@@ -40,6 +43,29 @@ function loadStoredAuth(): { token: string | null; user: User | null } {
   }
 }
 
+function loadCachedMatch(): MatchView | null {
+  try {
+    const raw = localStorage.getItem(CACHED_MATCH_KEY);
+    return raw ? (JSON.parse(raw) as MatchView) : null;
+  } catch {
+    return null;
+  }
+}
+
+function notifyWicket(ball: BallView) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  const title = `WICKET! ${ball.scoreRuns}/${ball.scoreWickets} (${ball.overs})`;
+  const body = `${ball.bowler} dismisses ${ball.batsman}${ball.wicketType ? ` (${ball.wicketType})` : ""}`;
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.ready
+      .then((reg) => reg.showNotification(title, { body, icon: "/icon.svg", tag: `wicket-${ball.seq}` }))
+      .catch(() => new Notification(title, { body }));
+  } else {
+    new Notification(title, { body });
+  }
+}
+
 export default function App() {
   const initialAuth = loadStoredAuth();
   const [token, setToken] = useState<string | null>(initialAuth.token);
@@ -50,17 +76,24 @@ export default function App() {
     typeof window !== "undefined" ? window.innerWidth >= 860 : false
   );
 
-  const [match, setMatch] = useState<MatchView | null>(null);
+  const [match, setMatch] = useState<MatchView | null>(loadCachedMatch);
   const [balls, setBalls] = useState<BallView[]>([]);
   const [chat, setChat] = useState<ChatMessageView[]>([]);
+  const [summaries, setSummaries] = useState<InningsSummaryView[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [myPredictions, setMyPredictions] = useState<PredictionView[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [usingOfflineCache, setUsingOfflineCache] = useState(false);
   const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
   const [simulating, setSimulating] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() =>
+    typeof window !== "undefined" && localStorage.getItem("krikbuzz_alerts") === "1"
+  );
 
+  const alertsRef = useRef(alertsEnabled);
+  alertsRef.current = alertsEnabled;
   const socketRef = useRef<ReturnType<typeof connectMatchSocket> | null>(null);
 
   useEffect(() => {
@@ -69,15 +102,26 @@ export default function App() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  const persistMatch = useCallback((m: MatchView) => {
+    try {
+      localStorage.setItem(CACHED_MATCH_KEY, JSON.stringify(m));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, []);
+
   const refreshMatch = useCallback(async () => {
     try {
       const list = await api.matches();
       const found = list.find((m) => m.id === MATCH_ID) ?? list[0] ?? null;
-      if (found) setMatch(found);
+      if (found) {
+        setMatch(found);
+        persistMatch(found);
+      }
     } catch {
-      // handled by initial loader / banners
+      // handled by initial loader / offline banner
     }
-  }, []);
+  }, [persistMatch]);
 
   const refreshPredictionsAndBoard = useCallback(async () => {
     try {
@@ -100,20 +144,26 @@ export default function App() {
     async function bootstrap() {
       setLoading(true);
       setError(null);
+      setUsingOfflineCache(false);
       try {
-        const [matchesRes, ballsRes, chatRes, boardRes] = await Promise.all([
+        const [matchesRes, ballsRes, chatRes, boardRes, summaryRes] = await Promise.all([
           api.matches(),
           api.ballsSince(MATCH_ID, 0),
           api.chatHistory(MATCH_ID),
           api.leaderboard(MATCH_ID),
+          api.summaries(MATCH_ID),
         ]);
         if (cancelled) return;
 
         const currentMatch = matchesRes.find((m) => m.id === MATCH_ID) ?? matchesRes[0] ?? null;
-        setMatch(currentMatch);
+        if (currentMatch) {
+          setMatch(currentMatch);
+          persistMatch(currentMatch);
+        }
         setBalls([...ballsRes.balls].reverse());
         setChat(chatRes);
         setLeaderboard(boardRes);
+        setSummaries(summaryRes);
         const initialSince = ballsRes.balls.length
           ? ballsRes.balls[ballsRes.balls.length - 1].seq
           : 0;
@@ -129,21 +179,25 @@ export default function App() {
             if (cancelled) return;
             if (msg.type === "ball") {
               setBalls((prev) => (prev.some((b) => b.seq === msg.seq) ? prev : [msg, ...prev]));
-              setMatch((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      runs: msg.scoreRuns,
-                      wickets: msg.scoreWickets,
-                      legalBalls: msg.legalBalls,
-                      overs: msg.overs,
-                      runRate: msg.runRate,
-                      cycle: msg.cycle,
-                      currentInnings: msg.innings,
-                      lastSeq: Math.max(prev.lastSeq, msg.seq),
-                    }
-                  : prev
-              );
+              setMatch((prev) => {
+                if (!prev) return prev;
+                const next: MatchView = {
+                  ...prev,
+                  runs: msg.scoreRuns,
+                  wickets: msg.scoreWickets,
+                  legalBalls: msg.legalBalls,
+                  overs: msg.overs,
+                  runRate: msg.runRate,
+                  cycle: msg.cycle,
+                  currentInnings: msg.innings,
+                  lastSeq: Math.max(prev.lastSeq, msg.seq),
+                };
+                persistMatch(next);
+                return next;
+              });
+              if (msg.wicket && alertsRef.current) {
+                notifyWicket(msg);
+              }
               if (msg.legalBalls % 6 === 0 || msg.scoreWickets === 10) {
                 void refreshMatch();
               }
@@ -157,6 +211,13 @@ export default function App() {
               );
             } else if (msg.type === "chat") {
               setChat((prev) => (prev.some((c) => c.id === msg.id) ? prev : [...prev.slice(-99), msg]));
+            } else if (msg.type === "innings_summary") {
+              setSummaries((prev) => {
+                const exists = prev.some(
+                  (s) => s.cycle === msg.cycle && s.innings === msg.innings
+                );
+                return exists ? prev : [msg, ...prev.slice(0, 5)];
+              });
             } else if (msg.type === "leaderboard_updated") {
               void refreshPredictionsAndBoard();
               void refreshMatch();
@@ -165,7 +226,13 @@ export default function App() {
         });
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unable to connect to the live match server.");
+          const cached = loadCachedMatch();
+          if (cached) {
+            setMatch(cached);
+            setUsingOfflineCache(true);
+          } else {
+            setError(err instanceof Error ? err.message : "Unable to connect to the live match server.");
+          }
           setConnectionState("offline");
         }
       } finally {
@@ -178,7 +245,7 @@ export default function App() {
       cancelled = true;
       socketRef.current?.close();
     };
-  }, [refreshMatch, refreshPredictionsAndBoard]);
+  }, [persistMatch, refreshMatch, refreshPredictionsAndBoard]);
 
   useEffect(() => {
     void refreshPredictionsAndBoard();
@@ -210,6 +277,28 @@ export default function App() {
     }
   }
 
+  async function handleToggleAlerts() {
+    if (alertsEnabled) {
+      setAlertsEnabled(false);
+      localStorage.setItem("krikbuzz_alerts", "0");
+      return;
+    }
+    if (!("Notification" in window)) {
+      setError("Browser notifications are not supported on this device.");
+      return;
+    }
+    const perm =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+    if (perm === "granted") {
+      setAlertsEnabled(true);
+      localStorage.setItem("krikbuzz_alerts", "1");
+    } else {
+      setError("Notification permission was blocked in browser settings.");
+    }
+  }
+
   function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
     if (e.key === "ArrowRight") {
       e.preventDefault();
@@ -231,7 +320,17 @@ export default function App() {
         onLogout={handleLogout}
         onSimulateBall={handleSimulate}
         simulating={simulating}
+        alertsEnabled={alertsEnabled}
+        onToggleAlerts={() => void handleToggleAlerts()}
       />
+
+      {usingOfflineCache && (
+        <div className="notice warn" role="status" aria-live="polite">
+          <div className="container">
+            Offline — showing your last saved scorecard. Live updates resume when reconnected.
+          </div>
+        </div>
+      )}
 
       {connectionState === "reconnecting" && (
         <div className="notice warn" role="status" aria-live="polite">
@@ -271,6 +370,7 @@ export default function App() {
           <div className="main-grid">
             <div className="stack-gap">
               <AskMatch matchId={MATCH_ID} />
+              <InningsSummaryCard summaries={summaries} />
               <BallFeed balls={balls} loading={loading} />
             </div>
             <aside className="sidebar-stack" aria-label="Match polls and fan thread">
@@ -295,7 +395,12 @@ export default function App() {
           </div>
         ) : (
           <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`}>
-            {tab === "feed" && <BallFeed balls={balls} loading={loading} />}
+            {tab === "feed" && (
+              <div className="stack-gap">
+                <InningsSummaryCard summaries={summaries} />
+                <BallFeed balls={balls} loading={loading} />
+              </div>
+            )}
             {tab === "predict" && (
               <Predictions
                 match={match}

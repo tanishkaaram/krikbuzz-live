@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.function.BiConsumer;
 
 /**
  * Manages live WebSocket subscribers per match with buffer-replay-flush ordering.
@@ -47,10 +48,15 @@ public class MatchHub {
     private final ObjectMapper objectMapper;
     private final Map<String, Set<ClientState>> subscribers = new ConcurrentHashMap<>();
     private final Map<String, ClientState> bySessionId = new ConcurrentHashMap<>();
+    private volatile BiConsumer<String, Object> relayPublisher;
 
     public MatchHub(BallRepository balls, ObjectMapper objectMapper) {
         this.balls = balls;
         this.objectMapper = objectMapper;
+    }
+
+    public void attachRelay(BiConsumer<String, Object> publisher) {
+        this.relayPublisher = publisher;
     }
 
     public void registerAndReplay(WebSocketSession rawSession, String matchId, long sinceSeq) {
@@ -104,6 +110,14 @@ public class MatchHub {
     }
 
     public void broadcastBall(BallView ball) {
+        broadcastBallLocal(ball);
+        BiConsumer<String, Object> relay = relayPublisher;
+        if (relay != null) {
+            relay.accept(ball.matchId(), ball);
+        }
+    }
+
+    public void broadcastBallLocal(BallView ball) {
         Set<ClientState> set = subscribers.get(ball.matchId());
         if (set == null || set.isEmpty()) {
             return;
@@ -114,6 +128,14 @@ public class MatchHub {
     }
 
     public void broadcastEvent(String matchId, Object payload) {
+        broadcastEventLocal(matchId, payload);
+        BiConsumer<String, Object> relay = relayPublisher;
+        if (relay != null) {
+            relay.accept(matchId, payload);
+        }
+    }
+
+    public void broadcastEventLocal(String matchId, Object payload) {
         Set<ClientState> set = subscribers.get(matchId);
         if (set == null || set.isEmpty()) {
             return;

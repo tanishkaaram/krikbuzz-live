@@ -401,6 +401,60 @@ input {
   color: #ffffff;
 }
 
+.recent-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.alert-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-alt);
+  color: var(--ink-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.alert-btn.on {
+  border-color: var(--seam);
+  background: var(--seam-soft);
+  color: var(--seam);
+}
+
+.voice-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.voice-btn.listening {
+  border-color: var(--seam);
+  background: var(--seam-soft);
+  color: var(--seam);
+}
+
+.summary-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink-body);
+}
+
 /* Status Notice Bars */
 .notice {
   padding: 9px 14px;

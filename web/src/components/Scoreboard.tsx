@@ -9,6 +9,8 @@ interface ScoreboardProps {
   onLogout: () => void;
   onSimulateBall: () => void;
   simulating: boolean;
+  alertsEnabled: boolean;
+  onToggleAlerts: () => void;
 }
 
 export function ballBadge(ball: BallView): { label: string; cls: string } {
@@ -37,6 +39,8 @@ export function Scoreboard({
   onLogout,
   onSimulateBall,
   simulating,
+  alertsEnabled,
+  onToggleAlerts,
 }: ScoreboardProps) {
   const statusLabel =
     connectionState === "live"
@@ -191,16 +195,26 @@ export function Scoreboard({
                   )}
                 </div>
 
-                {user?.role === "admin" && (
+                <div className="recent-actions">
                   <button
                     type="button"
-                    className="bowl-btn"
-                    onClick={onSimulateBall}
-                    disabled={simulating}
+                    className={`alert-btn ${alertsEnabled ? "on" : ""}`}
+                    onClick={onToggleAlerts}
+                    aria-pressed={alertsEnabled}
                   >
-                    {simulating ? "Bowling…" : "+ Bowl ball"}
+                    {alertsEnabled ? "Wicket alerts on" : "Wicket alerts"}
                   </button>
-                )}
+                  {user?.role === "admin" && (
+                    <button
+                      type="button"
+                      className="bowl-btn"
+                      onClick={onSimulateBall}
+                      disabled={simulating}
+                    >
+                      {simulating ? "Bowling…" : "+ Bowl ball"}
+                    </button>
+                  )}
+                </div>
               </div>
             </>
           ) : (

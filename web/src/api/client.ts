@@ -3,6 +3,7 @@ import type {
   AuthResponse,
   BallView,
   ChatMessageView,
+  InningsSummaryView,
   LeaderboardEntry,
   MatchView,
   PredictionView,
@@ -77,6 +78,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ question }),
     }),
+  summaries: (matchId: string) =>
+    request<InningsSummaryView[]>(`/api/matches/${encodeURIComponent(matchId)}/summaries`),
   simulate: (matchId: string, token: string) =>
     request<BallView>(`/api/matches/${encodeURIComponent(matchId)}/simulate`, { method: "POST" }, token),
 };

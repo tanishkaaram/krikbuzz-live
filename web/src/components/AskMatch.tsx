@@ -8,11 +8,32 @@ interface AskMatchProps {
 
 const SUGGESTIONS = ["Top scorer?", "Best bowler?", "Run rate?", "Extras?"];
 
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+}
+
+function getSpeechConstructor(): (new () => SpeechRecognitionLike) | null {
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
 export function AskMatch({ matchId }: AskMatchProps) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AskResponse | null>(null);
+
+  const voiceSupported = typeof window !== "undefined" && getSpeechConstructor() !== null;
 
   async function submitQuestion(q: string) {
     const trimmed = q.trim();
@@ -33,6 +54,32 @@ export function AskMatch({ matchId }: AskMatchProps) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     submitQuestion(question);
+  }
+
+  function handleVoice() {
+    const Ctor = getSpeechConstructor();
+    if (!Ctor || listening) return;
+    setError(null);
+    const recognition = new Ctor();
+    recognition.lang = "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setListening(true);
+
+    recognition.onresult = (ev) => {
+      const transcript = ev.results[0]?.[0]?.transcript ?? "";
+      if (transcript.trim()) {
+        void submitQuestion(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setError("Could not capture voice input. Try typing instead.");
+      setListening(false);
+    };
+    recognition.onend = () => {
+      setListening(false);
+    };
+    recognition.start();
   }
 
   return (
@@ -66,6 +113,18 @@ export function AskMatch({ matchId }: AskMatchProps) {
             placeholder="Ask about score, wickets, bowlers…"
             aria-label="Ask a question about the live match"
           />
+          {voiceSupported && (
+            <button
+              type="button"
+              className={`voice-btn ${listening ? "listening" : ""}`}
+              onClick={handleVoice}
+              disabled={loading}
+              aria-label={listening ? "Listening for question" : "Ask by voice"}
+              title={listening ? "Listening…" : "Ask by voice"}
+            >
+              {listening ? "…" : "Mic"}
+            </button>
+          )}
           <button type="submit" className="btn-primary" disabled={loading || !question.trim()}>
             {loading ? "…" : "Ask"}
           </button>

@@ -91,11 +91,27 @@ export interface AskResponse {
   classifierSource: string;
 }
 
+export interface InningsSummaryView {
+  type: "innings_summary";
+  matchId: string;
+  cycle: number;
+  innings: number;
+  battingTeam: string;
+  bowlingTeam: string;
+  totalRuns: number;
+  wickets: number;
+  overs: string;
+  highlights: string[];
+  source: string;
+  createdAt: string;
+}
+
 export type ConnectionState = "connecting" | "live" | "reconnecting" | "offline";
 
 export type WsIncoming =
   | BallView
   | ChatMessageView
+  | InningsSummaryView
   | { type: "commentary"; matchId: string; seq: number; text: string; source: string }
   | { type: "leaderboard_updated"; matchId: string; cycle: number; innings: number; over: number; totalRuns: number; actualBucket: string }
   | { type: "ping"; ts: number }
