@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: krikbuzz-server
+    runtime: docker
+    rootDir: server
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-db
+          property: connectionString
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: krikbuzz-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: krikbuzz-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIMULATOR_INTERVAL_MS
+        value: "2500"
+
+databases:
+  - name: krikbuzz-db
+    plan: free
+    databaseName: krikbuzz
+    user: krikbuzz
