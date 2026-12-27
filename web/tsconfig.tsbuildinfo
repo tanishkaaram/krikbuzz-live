@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/api/client.ts","./src/api/ws.ts","./src/components/askmatch.tsx","./src/components/authmodal.tsx","./src/components/ballfeed.tsx","./src/components/fanchat.tsx","./src/components/predictions.tsx","./src/components/scoreboard.tsx"],"version":"5.9.3"}
