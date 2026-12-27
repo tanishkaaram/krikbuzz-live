@@ -7,7 +7,7 @@ spring:
   config:
     import: optional:file:../.env[.properties],optional:file:.env[.properties]
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/krikbuzz}
+    url: ${DATABASE_URL_UNPOOLED:${DATABASE_URL:jdbc:postgresql://localhost:5432/krikbuzz}}
     username: ${DATABASE_USERNAME:krikbuzz}
     password: ${DATABASE_PASSWORD:krikbuzz_dev_password}
   jpa:
